@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 app = FastAPI()
 database_path = os.path.join(os.path.dirname(__file__), 'acc.db')
 
-def query(sql, params=()):
+def request(sql, params=()):
     with sqlite3.connect(database_path) as conn:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute(sql, params).fetchall()]
@@ -17,5 +17,72 @@ def root():
 
 @app.get('/teams')
 def list_teams():
-    return query('SELECT * FROM teams')
+    query = """
+    WITH latest_ratings AS (
+    SELECT *
+    FROM ratings
+    WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM ratings)
+    ),
+    -- Unpivot games so each ACC team has one row per game played
+    acc_schedule AS (
+        SELECT
+            t.espn_id AS acc_id,
+            t.espn_team_name AS acc_team,
+            t.torvik_team_name AS acc_torvik_name,
+            g.game_id,
+            g.away_id AS opp_id,
+            g.away AS opp_espn_name
+        FROM teams t
+        JOIN games g ON t.espn_id = g.home_id
+        WHERE t.is_acc = 1
+    
+        UNION ALL
+    
+        SELECT
+            t.espn_id AS acc_id,
+            t.espn_team_name AS acc_team,
+            t.torvik_team_name AS acc_torvik_name,
+            g.game_id,
+            g.home_id AS opp_id,
+            g.home AS opp_espn_name
+        FROM teams t
+        JOIN games g ON t.espn_id = g.away_id
+        WHERE t.is_acc = 1
+    ),
+    -- Map opponent espn_id to Torvik's team name via teams or team_crosswalk
+    opp_mapped AS (
+        SELECT DISTINCT
+            s.acc_id,
+            s.acc_team,
+            s.acc_torvik_name,
+            s.game_id,
+            COALESCE(ot.torvik_team_name, cw.team_name, s.opp_espn_name) AS opp_torvik_name
+        FROM acc_schedule s
+        LEFT JOIN teams ot ON s.opp_id = ot.espn_id
+        LEFT JOIN team_crosswalk cw
+            ON s.opp_id = cw.espn_id AND cw.source_name = 'torvik'
+    ),
+    -- Join opponent to latest ratings (LEFT JOIN preserves unrated/non-D1 opponents)
+    opp_with_ratings AS (
+        SELECT
+            m.acc_team,
+            m.acc_torvik_name,
+            r.barthag AS opp_barthag
+        FROM opp_mapped m
+        LEFT JOIN latest_ratings r
+            ON m.opp_torvik_name = r.team
+    )
+    SELECT
+        o.acc_team,
+        self_r.record,
+        ROUND(self_r.adjoe, 2) - ROUND(self_r.adjde, 2) AS efficiency_margin,
+        ROUND(AVG(o.opp_barthag), 4) AS avg_opp_barthag
+    FROM opp_with_ratings o
+    LEFT JOIN latest_ratings self_r
+        ON o.acc_torvik_name = self_r.team
+    GROUP BY
+        o.acc_team
+    ORDER BY avg_opp_barthag DESC;
+    """
+    return request(query)
 
