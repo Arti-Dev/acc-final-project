@@ -122,7 +122,8 @@ def leaders(stat: str, limit: int = 10) -> list[dict]:
         )
     query = f"""
     SELECT player, AVG({column}) AS per_game
-    FROM player_games
+    FROM player_games JOIN teams ON player_games.team = teams.espn_team_name
+    WHERE teams.is_acc = 1
     GROUP BY player
     ORDER BY per_game DESC
     LIMIT ?
@@ -131,3 +132,4 @@ def leaders(stat: str, limit: int = 10) -> list[dict]:
 
 @app.get("teams/{team}")
 def specific_team(team: str):
+    pass
