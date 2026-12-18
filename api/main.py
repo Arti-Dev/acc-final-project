@@ -41,7 +41,7 @@ def get_team_rating_and_margin(team):
         "rank.1" AS rank
     FROM ratings JOIN teams ON teams.torvik_team_name = ratings.team
     WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM ratings)
-        AND (LOWER(teams.torvik_team_name) = LOWER(?) OR LOWER(teams.espn_team_name) = LOWER((?))
+        AND (LOWER(teams.torvik_team_name) = LOWER(?) OR LOWER(teams.espn_team_name) = LOWER(?))
     """
 
     return request(query, (team, team))
