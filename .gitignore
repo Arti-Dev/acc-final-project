@@ -2,3 +2,4 @@
 .idea/
 raw_data/scoreboard/*
 raw_data/summary/*
+acc.db
