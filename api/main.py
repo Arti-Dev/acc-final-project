@@ -14,11 +14,12 @@ def request(sql, params=()):
         return [dict(r) for r in conn.execute(sql, params).fetchall()]
 @app.get("/")
 def root():
-    return {"message": "Hello from FastAPI"}
+    return {"message": "This is an ACC basketball API for the class DS2002 at the University of Virginia.\n"
+                       "Please view /docs for documentation"}
 
 
 @app.get("/games")
-def games_for_date(date: str):
+def games_on_date(date: str):
     try:
         eastern_date = datetime.strptime(date, "%Y-%m-%d").date()
     except ValueError:
