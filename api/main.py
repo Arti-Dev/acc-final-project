@@ -41,7 +41,7 @@ def get_team_rating_and_margin(team):
         "rank.1" AS rank
     FROM ratings JOIN teams ON teams.torvik_team_name = ratings.team
     WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM ratings)
-        AND (teams.torvik_team_name = ? OR teams.espn_team_name = ?)
+        AND (LOWER(teams.torvik_team_name) = LOWER(?) OR LOWER(teams.espn_team_name) = LOWER((?))
     """
 
     return request(query, (team, team))
@@ -130,6 +130,42 @@ def leaders(stat: str, limit: int = 10) -> list[dict]:
     """
     return request(query, (limit,))
 
-@app.get("teams/{team}")
+@app.get("/teams/{team}")
 def specific_team(team: str):
-    pass
+    summary_query = """
+    SELECT t.espn_team_name, t.torvik_team_name, r.record,
+           r.adjoe - r.adjde AS efficiency_margin,
+           r."rank.1" AS rank,
+           r.snapshot_date
+    FROM teams t
+    JOIN ratings r ON r.team = t.torvik_team_name
+    WHERE r.snapshot_date = (SELECT MAX(snapshot_date) FROM ratings)
+      AND (LOWER(t.espn_team_name) = LOWER(?)
+          OR LOWER(t.torvik_team_name) = LOWER(?)
+      )
+    """
+    summaries = request(summary_query, (team, team))
+    if not summaries:
+        raise HTTPException(status_code=404, detail=f"Team '{team}' not found")
+
+    summary = summaries[0]
+    games_query = """
+    SELECT est_date AS date, opponent, margin
+    FROM team_games
+    WHERE LOWER(team) = LOWER(?) OR LOWER(torvik_team) = LOWER(?)
+    ORDER BY est_date DESC, game_id DESC
+    LIMIT 5
+    """
+    last_five_games = request(
+        games_query,
+        (summary["espn_team_name"], summary["torvik_team_name"]),
+    )
+
+    return {
+        "team": summary["espn_team_name"],
+        "record": summary["record"],
+        "efficiency_margin": summary["efficiency_margin"],
+        "rank": summary["rank"],
+        "snapshot_date": summary["snapshot_date"],
+        "last_five_games": last_five_games,
+    }
