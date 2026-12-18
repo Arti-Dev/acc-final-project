@@ -1,6 +1,7 @@
 from __future__ import annotations
 import os
 import sqlite3
+from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -14,6 +15,25 @@ def request(sql, params=()):
 @app.get("/")
 def root():
     return {"message": "Hello from FastAPI"}
+
+
+@app.get("/games")
+def games_for_date(date: str):
+    try:
+        eastern_date = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="date must be in YYYY-MM-DD format")
+    # catch ones that don't have leading zeroes i.e. 2026-12-2
+    if eastern_date.isoformat() != date:
+        raise HTTPException(status_code=400, detail="date must be in YYYY-MM-DD format")
+
+    query = """
+    SELECT away, away_score, home, home_score
+    FROM games
+    WHERE est_date = ?
+    ORDER BY utc_date, game_id
+    """
+    return request(query, (eastern_date.isoformat(),))
 
 @app.get('/teams')
 def list_teams():
