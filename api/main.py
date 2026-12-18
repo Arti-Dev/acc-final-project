@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException
+from starlette.responses import RedirectResponse
 
 app = FastAPI()
 database_path = os.path.join(os.path.dirname(__file__), 'acc.db')
@@ -14,8 +15,7 @@ def request(sql, params=()):
         return [dict(r) for r in conn.execute(sql, params).fetchall()]
 @app.get("/")
 def root():
-    return {"message": "This is an ACC basketball API for the class DS2002 at the University of Virginia.\n"
-                       "Please view /docs for documentation"}
+    return RedirectResponse(url="/docs", status_code=302)
 
 
 @app.get("/games")
