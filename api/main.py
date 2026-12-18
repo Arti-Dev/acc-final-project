@@ -113,7 +113,7 @@ def list_teams():
     return request(query)
 
 ALLOWED_STATS = ["points", "rebounds", "assists", "steals", "blocks"]
-@app.get("/leaders/{stat}")
+@app.get("/leaders")
 def leaders(stat: str, limit: int = 10) -> list[dict]:
     column = stat.lower()
     if column not in ALLOWED_STATS:
