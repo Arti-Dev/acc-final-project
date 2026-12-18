@@ -2,7 +2,7 @@ from __future__ import annotations
 import os
 import sqlite3
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 app = FastAPI()
 database_path = os.path.join(os.path.dirname(__file__), 'acc.db')
@@ -86,3 +86,20 @@ def list_teams():
     """
     return request(query)
 
+ALLOWED_STATS = ["points", "rebounds", "assists", "steals", "blocks"]
+@app.get("/leaders/{stat}")
+def leaders(stat: str, limit: int = 10) -> list[dict]:
+    column = stat.lower()
+    if column not in ALLOWED_STATS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported stat '{stat}'. Allowed: {', '.join(ALLOWED_STATS)}",
+        )
+    query = f"""
+    SELECT player, AVG({column}) AS per_game
+    FROM player_games
+    GROUP BY player
+    ORDER BY per_game DESC
+    LIMIT ?
+    """
+    return request(query, (limit,))
